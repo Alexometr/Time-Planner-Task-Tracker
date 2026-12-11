@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center mb-5 pb-5">
+    <div class="col-md-10">
+        <!-- Блок статистики пользователя -->
+        <div class="row text-center mb-4">
+            <div class="col-md-4 mb-2">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="text-muted">Всего задач</h6>
+                        <h2 class="text-primary mb-0">{{ planned }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-2">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="text-muted">Выполнено</h6>
+                        <h2 class="text-success mb-0">{{ completed }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-2">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="text-muted">Осталось сделать</h6>
+                        <h2 class="text-warning mb-0">{{ planned - completed }}</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Автоматические уведомления по срокам -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-warning text-dark font-weight-bold fw-bold">
+                ⏰ Ближайшие дедлайны (сегодня и завтра)
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for t in upcoming_tasks %}
+                <li class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                    onclick="window.location='/tasks/{{ t.id }}'"
+                    style="cursor: pointer;">
+                    <div>
+                        <strong>{{ t.title }}</strong>
+                        <span class="badge badge-light bg-light text-dark border ml-2 ms-2">{{ t.category }}</span>
+                    </div>
+                    <span class="badge {% if t.due_date < today %}badge-danger bg-danger{% else %}badge-primary bg-primary{% endif %} text-white">
+                        {{ t.due_date.strftime('%d.%m.%Y') }}{% if t.due_time %} {{ t.due_time.strftime('%H:%M') }}{% endif %}
+                    </span>
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted text-center py-3 small">
+                    Горящих задач на сегодня и завтра нет.
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <div class="row">
+            <!-- Форма создания напоминания -->
+            <div class="col-md-5 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">Создать напоминание</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if tasks %}
+                        <form action="/notifications/add" method="post">
+                            <div class="form-group mb-3">
+                                <label>Задача</label>
+                                <select name="task_id" class="form-control" required>
+                                    {% for t in tasks %}
+                                        <option value="{{ t.id }}">
+                                            {{ t.title }} — {% if t.due_date %}{{ t.due_date.strftime('%d.%m.%Y') }}{% if t.due_time %} {{ t.due_time.strftime('%H:%M') }}{% endif %}{% else %}Без даты{% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Текст уведомления</label>
+                                <input type="text" name="message" class="form-control" placeholder="Например: Не забыть сдать!" required>
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Когда напомнить</label>
+                                <input type="datetime-local" name="notify_at" class="form-control" required>
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Повторять</label>
+                                <select name="repeat_interval" class="form-control">
+                                    <option value="NONE" selected>Один раз (не повторять)</option>
+                                    <option value="HOURLY">Каждый час</option>
+                                    <option value="DAILY">Каждый день</option>
+                                    <option value="WEEKLY">Каждую неделю</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Сохранить напоминание</button>
+                        </form>
+                        {% else %}
+                        <p class="text-muted small mb-0">Сначала создайте хотя бы одну задачу во вкладке «Задачи».</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Список уведомлений из БД -->
+            <div class="col-md-7">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white font-weight-bold fw-bold">
+                        🔔 Мои уведомления ({{ notifications|length }})
+                    </div>
+                    <ul class="list-group list-group-flush">
+                        {% for n in notifications %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center {% if n.is_read %}bg-light text-muted{% endif %}">
+                            <div>
+                                <div class="font-weight-bold fw-bold">
+                                    {{ n.message }}
+                                    {% if n.repeat_interval == "HOURLY" %}
+                                        <span class="badge badge-info bg-info text-white ml-1 ms-1">Каждый час</span>
+                                    {% elif n.repeat_interval == "DAILY" %}
+                                        <span class="badge badge-info bg-info text-white ml-1 ms-1">Каждый день</span>
+                                    {% elif n.repeat_interval == "WEEKLY" %}
+                                        <span class="badge badge-info bg-info text-white ml-1 ms-1">Каждую неделю</span>
+                                    {% endif %}
+                                </div>
+                                <small class="text-muted">
+                                    {% for t in tasks if t.id == n.task_id %}
+                                        Задача: <strong>{{ t.title }}</strong> ({% if t.due_date %}{{ t.due_date.strftime('%d.%m.%Y') }}{% else %}без даты{% endif %}) |
+                                    {% endfor %}
+                                    Показ: {{ n.notify_at.strftime('%d.%m.%Y %H:%M') }} |
+                                    {% if n.is_read %}Прочитано{% else %}<span class="text-primary">Активно</span>{% endif %}
+                                </small>
+                            </div>
+                            <div class="d-flex">
+                                {% if not n.is_read %}
+                                <form action="/notifications/read/{{ n.id }}" method="post" class="mr-1 me-1 mb-0">
+                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Отключить">✓</button>
+                                </form>
+                                {% endif %}
+                                <form action="/notifications/delete/{{ n.id }}" method="post" class="mb-0">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Удалить">✕</button>
+                                </form>
+                            </div>
+                        </li>
+                        {% else %}
+                        <li class="list-group-item text-center text-muted py-4 small">
+                            Уведомлений пока нет. Создайте тестовое слева!
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

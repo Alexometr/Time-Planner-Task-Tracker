@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center mb-5 pb-5">
+    <div class="col-md-9">
+        <!-- Верхняя панель: Назад слева, Дата строго по центру, Новая задача справа -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div style="flex: 1;">
+                <a href="/schedule?year={{ selected_date.year }}&month={{ selected_date.month }}" class="btn btn-outline-secondary">
+                    ← Назад
+                </a>
+            </div>
+            
+            <div class="text-center" style="flex: 1;">
+                <h3 class="mb-0">📅 {{ selected_date.strftime('%d.%m.%Y') }}</h3>
+            </div>
+
+            <div class="text-right text-end" style="flex: 1;">
+                <a href="/tasks/new?day={{ selected_iso }}" class="btn btn-primary">
+                    + Новая задача
+                </a>
+            </div>
+        </div>
+
+        <!-- Карточка задач дня -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Задачи на день ({{ day_tasks|length }})</h5>
+                
+                {% if day_tasks %}
+                <!-- Компактная кнопка с тремя точками -->
+                <details class="position-relative">
+                    <summary class="btn btn-sm btn-light font-weight-bold fw-bold px-2" style="list-style: none; cursor: pointer;" title="Действия с задачами дня">
+                        ⋮
+                    </summary>
+                    <div class="card text-dark shadow p-3 mt-2" style="position: absolute; right: 0; z-index: 100; min-width: 310px;">
+                        <div class="font-weight-bold fw-bold small mb-2">Действия со всеми задачами дня:</div>
+                        
+                        <!-- Кнопка 1: На следующий день -->
+                        <form action="/schedule/copy-day" method="post" class="mb-2">
+                            <input type="hidden" name="source_date" value="{{ selected_iso }}">
+                            <input type="hidden" name="target_date" value="{{ tomorrow_iso }}">
+                            <input type="hidden" name="action_type" value="copy">
+                            <button type="submit" class="btn btn-sm btn-outline-primary w-100 text-left text-start">
+                                📋 Скопировать на завтра (+1 день)
+                            </button>
+                        </form>
+
+                        <!-- Кнопка 2: На всю неделю (7 дней подряд) -->
+                        <form action="/schedule/copy-day" method="post" class="mb-3">
+                            <input type="hidden" name="source_date" value="{{ selected_iso }}">
+                            <input type="hidden" name="action_type" value="copy_week">
+                            <button type="submit" class="btn btn-sm btn-outline-primary w-100 text-left text-start">
+                                🗓 Скопировать на всю неделю (7 дней)
+                            </button>
+                        </form>
+
+                        <hr class="my-2">
+                        <div class="small text-muted mb-1">На произвольную дату:</div>
+                        <form action="/schedule/copy-day" method="post" class="d-flex">
+                            <input type="hidden" name="source_date" value="{{ selected_iso }}">
+                            <input type="date" name="target_date" class="form-control form-control-sm mr-1 me-1" min="{{ today }}" max="2099-12-31" required>
+                            <select name="action_type" class="form-control form-control-sm mr-1 me-1" style="max-width: 110px;">
+                                <option value="copy">Копия</option>
+                                <option value="move">Перенос</option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-primary">ОК</button>
+                        </form>
+                    </div>
+                </details>
+                {% endif %}
+            </div>
+
+            <ul class="list-group list-group-flush">
+                {% for task in day_tasks %}
+                <li class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3"
+                    onclick="window.location='/tasks/{{ task.id }}'"
+                    style="cursor: pointer;">
+                    <div class="d-flex align-items-center">
+                        <form action="/schedule/toggle/{{ task.id }}" method="post" class="mr-3 me-3 mb-0" onclick="event.stopPropagation();">
+                            <input type="checkbox"
+                                   onChange="this.form.submit()"
+                                   {% if task.is_completed %}checked{% endif %}
+                                   style="width: 20px; height: 20px; cursor: pointer;">
+                        </form>
+                        <div>
+                            <div class="h6 mb-1 {% if task.is_completed %}text-muted{% endif %}"
+                                 style="{% if task.is_completed %}text-decoration: line-through;{% endif %}">
+                                {% if task.due_time %}
+                                    <span class="badge badge-dark bg-dark text-white mr-2 me-2">{{ task.due_time.strftime('%H:%M') }}</span>
+                                {% endif %}
+                                {{ task.title }}
+                            </div>
+                            <span class="badge badge-light bg-light text-dark border small">{{ task.category }}</span>
+                        </div>
+                    </div>
+
+                    <form action="/schedule/unassign/{{ task.id }}" method="post" class="mb-0" onclick="event.stopPropagation();">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Убрать с дня</button>
+                    </form>
+                </li>
+                {% else %}
+                <li class="list-group-item text-center text-muted py-5">
+                    На {{ selected_date.strftime('%d.%m.%Y') }} задач пока нет. Нажмите <strong>«+ Новая задача»</strong> сверху!
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

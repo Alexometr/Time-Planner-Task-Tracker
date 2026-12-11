@@ -1,29 +1,23 @@
-from pydantic import BaseModel
+from sqlmodel import SQLModel, Field
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, date, time, timezone
 
-
-class Category(BaseModel):
-    id: int
-    user_id: int
+class Category(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id")
     title: str
-    color_hex: str = "#007bff"
+    color_hex: str = Field(default="#007bff")
 
-
-class Task(BaseModel):
-    id: int
-    user_id: int
-    category_id: Optional[int] = None
+class Task(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id")
+    category_id: Optional[int] = Field(default=None, foreign_key="category.id")
+    category: str = Field(default="Личное")
     title: str
     description: Optional[str] = None
-    priority: str = "MEDIUM"  # LOW, MEDIUM, HIGH
-    is_completed: bool = False
+    priority: str = Field(default="MEDIUM")
+    due_date: Optional[date] = None  # Дата выполнения
+    due_time: Optional[time] = None  # Опциональное время выполнения
+    is_completed: bool = Field(default=False)
     completed_at: Optional[datetime] = None
-    created_at: datetime = datetime.now()
-
-
-class TaskUpdate(BaseModel):
-    title: Optional[str] = None
-    description: Optional[str] = None
-    priority: Optional[str] = None
-    is_completed: Optional[bool] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

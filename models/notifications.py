@@ -1,20 +1,20 @@
-from pydantic import BaseModel
+from sqlmodel import SQLModel, Field
+from typing import Optional
 from datetime import datetime, date
 
-
-class Notification(BaseModel):
-    id: int
-    user_id: int
-    task_id: int
+class Notification(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id")
+    task_id: int = Field(foreign_key="task.id")
     message: str
     notify_at: datetime
-    is_read: bool = False
-    status: str = "PENDING"  # PENDING, DELIVERED
+    repeat_interval: str = Field(default="NONE")  # NONE, HOURLY, DAILY, WEEKLY
+    is_read: bool = Field(default=False)
+    status: str = Field(default="PENDING")
 
-
-class DailyStats(BaseModel):
-    id: int
-    user_id: int
+class DailyStats(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id")
     stat_date: date
     tasks_planned: int
     tasks_completed: int

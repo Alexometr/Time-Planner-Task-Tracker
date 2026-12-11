@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center mb-5 pb-5">
+    <div class="col-md-10">
+        <!-- Верхняя панель -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h3 class="mb-0">Мои задачи</h3>
+                <small class="text-muted">{{ current_user.email }}</small>
+            </div>
+            <a href="/tasks/new" class="btn btn-primary btn-lg">+ Новая задача</a>
+        </div>
+
+        <!-- Список задач -->
+        <div class="card shadow-sm">
+            <ul class="list-group list-group-flush">
+                {% for task in tasks %}
+                <li class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3"
+                    onclick="window.location='/tasks/{{ task.id }}'"
+                    style="cursor: pointer;">
+                    
+                    <!-- Левая и центральная часть -->
+                    <div class="d-flex align-items-start pr-3 pe-3">
+                        <!-- Галочка -->
+                        <form action="/tasks/toggle/{{ task.id }}" method="post" class="mr-3 me-3 mt-1 mb-0" onclick="event.stopPropagation();">
+                            <input type="checkbox"
+                                   onChange="this.form.submit()"
+                                   {% if task.is_completed %}checked{% endif %}
+                                   style="width: 22px; height: 22px; cursor: pointer;">
+                        </form>
+
+                        <div>
+                            <!-- 1-я строка: Название + описание через один обычный пробел -->
+                            <div class="mb-1">
+                                <span class="h6 mb-0 {% if task.is_completed %}text-muted{% else %}text-dark{% endif %}"
+                                      style="{% if task.is_completed %}text-decoration: line-through;{% endif %}">{{ task.title }}</span>{% if task.description %} <span class="text-muted small">— {{ task.description[:70] }}{% if task.description|length > 70 %}...{% endif %}</span>{% endif %}
+                            </div>
+
+                            <!-- 2-я строка: Тип задачи, Приоритет и Срок (дата + опционально время) -->
+                            <div class="d-flex flex-wrap align-items-center small">
+                                {% if task.category == "Учёба" %}
+                                    <span class="badge badge-info bg-info text-white mr-2 me-2">{{ task.category }}</span>
+                                {% elif task.category == "Работа" %}
+                                    <span class="badge badge-warning bg-warning text-dark mr-2 me-2">{{ task.category }}</span>
+                                {% elif task.category == "Личное" %}
+                                    <span class="badge badge-success bg-success text-white mr-2 me-2">{{ task.category }}</span>
+                                {% else %}
+                                    <span class="badge badge-secondary bg-secondary text-white mr-2 me-2">{{ task.category }}</span>
+                                {% endif %}
+
+                                {% if task.priority == "HIGH" %}
+                                    <span class="badge badge-danger bg-danger text-white mr-3 me-3">Высокий приоритет</span>
+                                {% elif task.priority == "MEDIUM" %}
+                                    <span class="badge badge-primary bg-primary text-white mr-3 me-3">Средний приоритет</span>
+                                {% else %}
+                                    <span class="badge badge-light bg-light text-dark border mr-3 me-3">Низкий приоритет</span>
+                                {% endif %}
+
+                                {% if task.due_date %}
+                                    <span class="text-muted">
+                                        📅 Срок: {{ task.due_date.strftime('%d.%m.%Y') }}{% if task.due_time %} в {{ task.due_time.strftime('%H:%M') }}{% endif %}
+                                    </span>
+                                {% elif task.due_time %}
+                                    <span class="text-muted">⏰ Время: {{ task.due_time.strftime('%H:%M') }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Правый край: только кнопка Удалить -->
+                    <form action="/tasks/delete/{{ task.id }}" method="post" class="mb-0" onclick="event.stopPropagation();">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+                    </form>
+                </li>
+                {% else %}
+                <li class="list-group-item text-center text-muted py-5">
+                    У вас пока нет задач. Нажмите <strong>«+ Новая задача»</strong> сверху!
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

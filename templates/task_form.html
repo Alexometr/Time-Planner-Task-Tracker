@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center mb-5 pb-5">
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    {% if task and not is_new %}Редактирование задачи{% else %}Новая задача{% endif %}
+                </h5>
+                <a href="/tasks" class="btn btn-sm btn-light">← Назад к списку</a>
+            </div>
+            <div class="card-body">
+                {% if error %}
+                <div class="alert alert-danger" role="alert">
+                    {{ error }}
+                </div>
+                {% endif %}
+
+                {% if task and not is_new %}
+                <div class="alert alert-light border small text-muted mb-3">
+                    <strong>Создано:</strong> {{ task.created_at.strftime('%d.%m.%Y %H:%M') }}
+                    {% if task.is_completed and task.completed_at %}
+                        <span class="ml-3 ms-3"><strong>Выполнено:</strong> {{ task.completed_at.strftime('%d.%m.%Y %H:%M') }}</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <form action="{% if task and not is_new %}/tasks/edit/{{ task.id }}{% else %}/tasks/add{% endif %}" method="post">
+                    <div class="form-group mb-3">
+                        <label>Название задачи</label>
+                        <input type="text" name="title" class="form-control form-control-lg"
+                               value="{{ task.title if task else '' }}"
+                               placeholder="Например: Сдать лабораторную по FastAPI" required>
+                    </div>
+
+                    <div class="form-group mb-3">
+                        <label>Подробное описание</label>
+                        <textarea name="description" class="form-control" rows="4"
+                                  placeholder="Заметки, ссылки, чек-лист...">{{ task.description if task and task.description else '' }}</textarea>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 form-group mb-3">
+                            <label>Дата выполнения</label>
+                            <input type="date" name="due_date" class="form-control"
+                                   min="{{ today }}" max="2099-12-31"
+                                   value="{{ task.due_date.strftime('%Y-%m-%d') if task and task.due_date else '' }}">
+                        </div>
+
+                        <div class="col-md-6 form-group mb-3">
+                            <label>Время <span class="text-muted small">(необязательно)</span></label>
+                            <input type="time" name="due_time" class="form-control"
+                                   value="{{ task.due_time.strftime('%H:%M') if task and task.due_time else '' }}">
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 form-group mb-3">
+                            <label>Тип задачи</label>
+                            <select name="category" class="form-control">
+                                <option value="Личное" {% if task and task.category == "Личное" %}selected{% endif %}>Личное</option>
+                                <option value="Учёба" {% if task and task.category == "Учёба" %}selected{% endif %}>Учёба</option>
+                                <option value="Работа" {% if task and task.category == "Работа" %}selected{% endif %}>Работа</option>
+                                <option value="Другое" {% if task and task.category == "Другое" %}selected{% endif %}>Другое</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 form-group mb-3">
+                            <label>Приоритет</label>
+                            <select name="priority" class="form-control">
+                                <option value="LOW" {% if task and task.priority == "LOW" %}selected{% endif %}>Низкий</option>
+                                <option value="MEDIUM" {% if not task or task.priority == "MEDIUM" %}selected{% endif %}>Средний</option>
+                                <option value="HIGH" {% if task and task.priority == "HIGH" %}selected{% endif %}>Высокий</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between mt-4">
+                        <a href="/tasks" class="btn btn-outline-secondary">Отмена</a>
+                        <button type="submit" class="btn btn-primary px-4">
+                            {% if task and not is_new %}Сохранить изменения{% else %}Добавить задачу{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

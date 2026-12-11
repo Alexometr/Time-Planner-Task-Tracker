@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time Planner & Task Tracker</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.0/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+    <header class="mt-4 mb-4">
+        <div class="container text-center">
+            <h1>Time Planner</h1>
+            <div class="btn-group mt-2" role="group">
+                <a href="/tasks" class="btn btn-outline-primary">Задачи</a>
+                <a href="/schedule" class="btn btn-outline-primary">Расписание</a>
+                <a href="/notifications" class="btn btn-outline-primary">Уведомления и статистика</a>
+                <a href="/user" class="btn btn-outline-primary">Аккаунт</a>
+            </div>
+        </div>
+    </header>
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+    <!-- Контейнер для всплывающих напоминаний снизу справа -->
+    <div id="toast-container" style="position: fixed; bottom: 20px; right: 20px; z-index: 9999; max-width: 340px;"></div>
+
+    <script>
+        async function checkReminders() {
+            // Показываем только если пользователь сейчас смотрит эту вкладку
+            if (document.hidden) return;
+
+            try {
+                const response = await fetch('/notifications/check');
+                const data = await response.json();
+                const container = document.getElementById('toast-container');
+
+                data.notifications.forEach(n => {
+                    // Не дублируем окно, если оно уже висит на экране
+                    if (document.getElementById('notif-toast-' + n.id)) return;
+
+                    const repeatLabels = {
+                        'HOURLY': ' (каждый час)',
+                        'DAILY': ' (каждый день)',
+                        'WEEKLY': ' (раз в неделю)',
+                        'NONE': ''
+                    };
+
+                    const box = document.createElement('div');
+                    box.id = 'notif-toast-' + n.id;
+                    box.className = 'card shadow border-primary mb-2';
+                    box.innerHTML = `
+                        <div class="card-header bg-primary text-white py-2 d-flex justify-content-between align-items-center">
+                            <strong class="small">🔔 Напоминание${repeatLabels[n.repeat_interval] || ''}</strong>
+                        </div>
+                        <div class="card-body py-2">
+                            <div class="small text-muted mb-1">${n.task_title}</div>
+                            <div class="font-weight-bold fw-bold mb-2">${n.message}</div>
+                            <button class="btn btn-sm btn-primary w-100" onclick="dismissReminder(${n.id})">ОК</button>
+                        </div>
+                    `;
+                    container.appendChild(box);
+                });
+            } catch (e) {}
+        }
+
+        async function dismissReminder(id) {
+            await fetch('/notifications/ack/' + id, { method: 'POST' });
+            const el = document.getElementById('notif-toast-' + id);
+            if (el) el.remove();
+        }
+
+        // Проверяем сразу при открытии вкладки, при возврате на неё и каждые 5 секунд
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminders(); });
+        checkReminders();
+        setInterval(checkReminders, 5000);
+    </script>
+</body>
+</html>
+
+</body>
+</html>

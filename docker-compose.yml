@@ -1,0 +1,10 @@
+services:
+  web:
+    build: .
+    container_name: time_planner_web
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+    environment:
+      - TZ=Asia/Yekaterinburg
