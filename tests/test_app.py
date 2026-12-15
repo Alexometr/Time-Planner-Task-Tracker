@@ -1,6 +1,5 @@
 import sys
 import os
-import re
 import uuid
 import logging
 from datetime import date, datetime, timedelta
@@ -15,126 +14,100 @@ from main import app
 TEST_EMAIL = f"user_{uuid.uuid4().hex[:5]}@test.ru"
 TEST_PASSWORD = "testPassword123"
 
-
-def check(step: str, response, expected: int = 200):
+def check(step: str, response, expected: int):
     print(f"\n   [{step}] Ожидаемый код: {expected} | Код ответа: {response.status_code}")
     assert response.status_code == expected
-
 
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
         yield c
 
-
 # 1. Проверка доступности документации Swagger UI
 def test_01_swagger_docs(client):
     check("GET /docs", client.get("/docs"), 200)
 
+# 2. Регистрация нового пользователя (201 Created)
+def test_02_api_user_signup(client):
+    res = client.post("/api/user/signup", json={"email": TEST_EMAIL, "password_hash": TEST_PASSWORD})
+    check("POST /api/user/signup", res, 201)
 
-# 2. Проверка доступности страницы аккаунта
-def test_02_users_page(client):
-    res = client.get("/user")
-    check("GET /user", res, 200)
-    assert "Time Planner" in res.text
+# 3. Авторизация пользователя (200 OK)
+def test_03_api_user_signin(client):
+    res = client.post("/api/user/signin", json={"email": TEST_EMAIL, "password_hash": TEST_PASSWORD})
+    check("POST /api/user/signin", res, 200)
 
-
-# 3. Проверка регистрации и входа пользователя
-def test_03_signup_and_signin(client):
-    res_up = client.post("/user/signup", data={"email": TEST_EMAIL, "password": TEST_PASSWORD})
-    check("POST /user/signup", res_up, 200)
-
-    res_in = client.post("/user/signin", data={"email": TEST_EMAIL, "password": TEST_PASSWORD})
-    check("POST /user/signin", res_in, 200)
-    assert "Мои задачи" in res_in.text
-
-
-# 4. Проверка валидации даты задачи (нельзя создать задачу в прошлом)
-def test_04_task_date_validation(client):
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
-    res = client.post("/tasks/add", data={"title": "Тест", "due_date": yesterday})
-    check("POST /tasks/add (прошлая дата)", res, 200)
-    assert "не может быть в прошлом" in res.text
-
-
-# 5. Создание задачи и проверка списка задач
-def test_05_create_and_view_task(client):
-    res_add = client.post(
-        "/tasks/add",
-        data={
-            "title": "Автотестовая задача",
+# 4. Создание задачи через API (201 Created)
+def test_04_api_create_task(client):
+    res = client.post(
+        "/api/tasks/new",
+        json={
+            "user_id": 1,
             "category": "Учёба",
+            "title": "Автотестовая задача",
+            "description": "Проверка API",
             "priority": "HIGH",
-            "due_date": date.today().isoformat(),
-            "due_time": "23:55"
+            "due_date": date.today().strftime("%d.%m.%Y"),
+            "due_time": "18:00"
         }
     )
-    check("POST /tasks/add", res_add, 200)
-    assert "Автотестовая задача" in res_add.text
+    check("POST /api/tasks/new", res, 201)
 
+# 5. Получение списка всех задач (200 OK)
+def test_05_api_get_tasks(client):
+    res = client.get("/api/tasks/")
+    check("GET /api/tasks/", res, 200)
+    assert any(t["title"] == "Автотестовая задача" for t in res.json())
 
-# 6. Редактирование задачи и отметка о выполнении
-def test_06_edit_and_toggle_task(client):
-    html = client.get("/tasks").text
-    task_id = re.search(r"/tasks/(\d+)", html).group(1)
+# 6. Отметка задачи выполненной (200 OK)
+def test_06_api_complete_task(client):
+    tasks = client.get("/api/tasks/").json()
+    task_id = [t["id"] for t in tasks if t["title"] == "Автотестовая задача"][-1]
+    res = client.put(f"/api/tasks/complete/{task_id}")
+    check(f"PUT /api/tasks/complete/{task_id}", res, 200)
 
-    res_edit = client.post(
-        f"/tasks/edit/{task_id}",
-        data={
-            "title": "Обновлённая задача",
-            "category": "Работа",
-            "priority": "MEDIUM",
-            "due_date": date.today().isoformat()
-        }
-    )
-    check(f"POST /tasks/edit/{task_id}", res_edit, 200)
-
-    res_toggle = client.post(f"/tasks/toggle/{task_id}")
-    check(f"POST /tasks/toggle/{task_id}", res_toggle, 200)
-
-
-# 7. Проверка календаря и копирования задач на следующий день
-def test_07_schedule_and_copy_day(client):
-    today_iso = date.today().isoformat()
-    tomorrow_iso = (date.today() + timedelta(days=1)).isoformat()
-
-    check("GET /schedule", client.get("/schedule"), 200)
-
-    res_copy = client.post(
-        "/schedule/copy-day",
-        data={"source_date": today_iso, "target_date": tomorrow_iso, "action_type": "copy"}
-    )
-    check("POST /schedule/copy-day", res_copy, 200)
-    assert "Обновлённая задача" in res_copy.text
-
-
-# 8. Проверка создания и срабатывания периодического уведомления
-def test_08_notifications_and_ack(client):
-    html = client.get("/tasks").text
-    task_id = re.search(r"/tasks/(\d+)", html).group(1)
-    past_time = (datetime.now() - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M")
+# 7. Добавление задачи в расписание (201 Created) и получение расписания (200 OK)
+def test_07_api_schedule_slot(client):
+    tasks = client.get("/api/tasks/").json()
+    task_id = [t["id"] for t in tasks if t["title"] == "Автотестовая задача"][-1]
+    start = datetime.now().astimezone() + timedelta(days=2)
+    end = start + timedelta(hours=1)
 
     res_add = client.post(
-        "/notifications/add",
-        data={
+        "/api/schedule/slot",
+        json={
+            "user_id": 1,
             "task_id": task_id,
-            "message": "Тестовое напоминание",
-            "notify_at": past_time,
-            "repeat_interval": "HOURLY"
+            "start_time": start.isoformat(),
+            "end_time": end.isoformat()
         }
     )
-    check("POST /notifications/add", res_add, 200)
+    check("POST /api/schedule/slot", res_add, 201)
+    check("GET /api/schedule/", client.get("/api/schedule/"), 200)
 
-    res_check = client.get("/notifications/check")
-    check("GET /notifications/check", res_check, 200)
-    notif_id = res_check.json()["notifications"][0]["id"]
+# 8. Создание напоминания (201 Created) и получение статистики (200 OK)
+def test_08_api_notifications_and_stats(client):
+    tasks = client.get("/api/tasks/").json()
+    task_id = [t["id"] for t in tasks if t["title"] == "Автотестовая задача"][-1]
+    notify_time = datetime.now().astimezone() + timedelta(minutes=30)
 
-    res_ack = client.post(f"/notifications/ack/{notif_id}")
-    check(f"POST /notifications/ack/{notif_id}", res_ack, 200)
+    res_notif = client.post(
+        "/api/notifications/remind",
+        json={
+            "user_id": 1,
+            "task_id": task_id,
+            "message": "Тестовое уведомление",
+            "notify_at": notify_time.isoformat(),
+            "repeat_interval": "DAILY"
+        }
+    )
+    check("POST /api/notifications/remind", res_notif, 201)
+    check("GET /api/notifications/stats", client.get("/api/notifications/stats"), 200)
 
-
-# 9. Удаление тестовых задач
-def test_09_delete_tasks(client):
-    html = client.get("/tasks").text
-    for task_id in re.findall(r"/tasks/delete/(\d+)", html):
-        check(f"POST /tasks/delete/{task_id}", client.post(f"/tasks/delete/{task_id}"), 200)
+# 9. Удаление тестовой задачи (200 OK)
+def test_09_api_delete_task(client):
+    tasks = client.get("/api/tasks/").json()
+    for t in tasks:
+        if t["title"] == "Автотестовая задача":
+            res = client.delete(f"/api/tasks/delete/{t['id']}")
+            check(f"DELETE /api/tasks/delete/{t['id']}", res, 200)
